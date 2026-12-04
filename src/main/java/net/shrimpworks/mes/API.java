@@ -15,6 +15,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.JsonParseException;
 import io.undertow.Handlers;
 import io.undertow.Undertow;
+import io.undertow.UndertowOptions;
 import io.undertow.predicate.Predicate;
 import io.undertow.server.BlockingHttpExchange;
 import io.undertow.server.HttpHandler;
@@ -27,7 +28,7 @@ import io.undertow.util.StatusCodes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xnio.Options;
-import redis.clients.jedis.JedisPooled;
+import redis.clients.jedis.RedisClient;
 import redis.clients.jedis.exceptions.JedisDataException;
 import redis.clients.jedis.search.Document;
 import redis.clients.jedis.search.Query;
@@ -39,6 +40,8 @@ public class API implements Closeable {
 
 	private static final int WORKER_IO_THREADS = 2;
 	private static final int WORKER_TASK_CORE_THREADS = 5;
+	// Undertow 2.4 defaults request bodies to 2mb, previously unlimited; index batches can exceed that
+	private static final long MAX_REQUEST_SIZE = 1024 * 1024 * 50; // 50mb
 
 	private static final String HTTP_STATUS = "/status";
 	private static final String HTTP_SEARCH = "/search";
@@ -48,9 +51,9 @@ public class API implements Closeable {
 	private final Main.Config config;
 
 	private final Undertow server;
-	private final JedisPooled client;
+	private final RedisClient client;
 
-	public API(Main.Config config, JedisPooled client) {
+	public API(Main.Config config, RedisClient client) {
 		this.config = config;
 		this.client = client;
 
@@ -80,6 +83,7 @@ public class API implements Closeable {
 							  .setWorkerOption(Options.WORKER_TASK_MAX_THREADS, WORKER_TASK_CORE_THREADS)
 							  .setWorkerOption(Options.TCP_NODELAY, true)
 							  .setSocketOption(Options.REUSE_ADDRESSES, true)
+							  .setServerOption(UndertowOptions.MAX_ENTITY_SIZE, MAX_REQUEST_SIZE)
 							  .addHttpListener(bindAddress.getPort(), bindAddress.getHostString())
 							  .setHandler(encodingHandler)
 							  .build();

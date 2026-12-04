@@ -17,7 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import redis.clients.jedis.DefaultJedisClientConfig;
 import redis.clients.jedis.HostAndPort;
-import redis.clients.jedis.JedisPooled;
+import redis.clients.jedis.RedisClient;
 import redis.clients.jedis.exceptions.JedisDataException;
 import redis.clients.jedis.search.IndexDefinition;
 import redis.clients.jedis.search.IndexOptions;
@@ -44,10 +44,15 @@ public class Main {
 		}
 
 		Config config = JacksonMapper.YAML.object(configPath, Config.class);
-		JedisPooled client = new JedisPooled(
-			HostAndPort.from(config.redisHost),
-			DefaultJedisClientConfig.builder().timeoutMillis(config.redisTimeoutMillis).build()
-		);
+		RedisClient client = RedisClient.builder()
+										.clientConfig(DefaultJedisClientConfig.builder()
+																			 .timeoutMillis(config.redisTimeoutMillis)
+																			 // Jedis 8 negotiates RESP3 by default, which reshapes the FT.INFO
+																			 // reply parsed below; keep the RESP2 replies Jedis 7 used
+																			 .serverDefaultProtocol()
+																			 .build())
+										.hostAndPort(HostAndPort.from(config.redisHost))
+										.build();
 		try {
 			client.ftCreate(
 				config.index,

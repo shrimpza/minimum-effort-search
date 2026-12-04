@@ -10,7 +10,7 @@ functionality to support self-hosted full-text search functionality.
 
 ## Build
 
-The project is built using Gradle and a Java 21 JDK:
+The project is built using Gradle and a Java 25 JDK:
 
 ```
 $ ./gradlew jlinkTar
